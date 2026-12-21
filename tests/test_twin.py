@@ -1,10 +1,13 @@
 import unittest
+import urllib.error
+from unittest import mock
 
 import numpy as np
 
+from twin import collect
 from twin.collect import select, spread
 from twin.features import GRID, INDEX, curves, sides, times
-from twin.search import Index
+from twin.search import Index, ages_known
 
 
 def match(i, a=1, b=2, **kw):
@@ -24,7 +27,25 @@ def game(name, shift=0, archers=10):
             "players": [{"number": n, "profile_id": n, "civ": n, "resigned": n == 2} for n in (1, 2)]}
 
 
+class Ages(unittest.TestCase):
+    def test_game_without_an_announcement_is_left_out(self):
+        click, arrive = [400_000, 2, "research", 101, 1], [530_000, 2, "age", 2, 1]
+        self.assertTrue(ages_known({"duration_ms": 1_200_000, "events": [click, arrive]}))
+        self.assertFalse(ages_known({"duration_ms": 1_200_000, "events": [click]}))
+        self.assertTrue(ages_known({"duration_ms": 600_000, "events": [click]}))   # ended on the way up
+
+
 class Collect(unittest.TestCase):
+    def test_fetch_waits_out_an_outage_but_not_a_missing_file(self):
+        gone = urllib.error.HTTPError("u", 404, "", {}, None)
+        with mock.patch.object(collect.time, "sleep"), mock.patch("builtins.print"), \
+             mock.patch.object(collect, "fetch_once", side_effect=[urllib.error.URLError("dns"), b"ok"]) as once:
+            self.assertEqual(collect.fetch("u", {}), b"ok")
+            self.assertEqual(once.call_count, 2)
+            once.side_effect, once.call_count = gone, 0
+            self.assertRaises(urllib.error.HTTPError, collect.fetch, "u", {})
+            self.assertEqual(once.call_count, 1)
+
     def test_select_filters(self):
         self.assertTrue(select(match(1), "Arabia.rms", 2000)["players"][0]["won"])
         self.assertIsNone(select(match(1), "Arabia.rms", 2100))

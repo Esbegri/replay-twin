@@ -9,13 +9,21 @@ import sys
 
 import numpy as np
 
-from .features import CATEGORIES, DATA, GRID, INDEX, extract, sides
+from .features import AGES, CATEGORIES, DATA, GRID, INDEX, extract, sides
 
 MIN_GAME = 10 * 60_000
+AGE_UP_TIME = 5 * 60_000                  # longer than any age-up takes
 OPPONENT_WEIGHT = 0.35
 WEIGHTS = np.ones(len(CATEGORIES))
 for _name, _w in {"villager": 2, "farm": 1.5, "town center": 2, "feudal": 2, "castle age": 2, "wall": .5, "house": .5}.items():
     WEIGHTS[INDEX[_name]] = _w
+
+
+def ages_known(g):
+    """A few replays lack one player's age-up announcements; that player would look stuck in the Dark Age."""
+    arrived = {(player, ident) for _, player, kind, ident, *_ in g["events"] if kind == "age"}
+    return all((player, ident - 99) in arrived for t, player, kind, ident, *_ in g["events"]
+               if kind == "research" and ident in AGES and t < g["duration_ms"] - AGE_UP_TIME)
 
 
 def load():
@@ -27,7 +35,7 @@ def load():
     with path.open(encoding="utf-8") as f:
         for line in f:
             g = json.loads(line)
-            if g["duration_ms"] >= MIN_GAME and g["file"] in matches:
+            if g["duration_ms"] >= MIN_GAME and g["file"] in matches and ages_known(g):
                 pair = sides(g, matches[g["file"]])
                 if pair:
                     pairs.append(pair)

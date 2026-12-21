@@ -23,6 +23,7 @@ def main():
         "buildings": {i: category("build", i) for i in ids if category("build", i)},
         "techs": {i: [n, category("research", int(i))] for i, n in NAMES["techs"].items() if int(i) not in AGES},
         "civs": NAMES["civs"],
+        "minRating": min(r["rating"] for p in pairs for r in p) // 100 * 100,
         "games": [{"id": a["game"], "duration": a["duration"], "sides": [side(a), side(b)]} for a, b in pairs],
     }
     path = ROOT / "web" / "data.json"

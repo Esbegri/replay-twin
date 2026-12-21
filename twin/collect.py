@@ -6,9 +6,9 @@ so be polite: one request at a time, a pause between requests, everything cached
     python -m twin.collect --players 100 --limit 300 --min-rating 2000
 """
 import argparse
+import http.client
 import json
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -20,7 +20,24 @@ RM_1V1_MATCH = 6
 DATA = Path(__file__).resolve().parent.parent / "data"
 
 
+WAITS = (5, 15, 30, 60, 120)             # seconds before each retry
+NETWORK_ERRORS = (OSError, http.client.HTTPException)   # URLError and timeouts are OSErrors
+
+
 def fetch(url, params, timeout=30):
+    """GET with patience: short outages and busy servers are waited out, a 404 is not."""
+    for wait in (*WAITS, None):
+        try:
+            return fetch_once(url, params, timeout)
+        except NETWORK_ERRORS as e:
+            code = getattr(e, "code", None)
+            if wait is None or (code is not None and code != 429 and code < 500):
+                raise
+            print(f"{type(e).__name__} {code or ''}, trying again in {wait} s", flush=True)
+            time.sleep(wait)
+
+
+def fetch_once(url, params, timeout):
     full = url + "?" + urllib.parse.urlencode(params)
     req = urllib.request.Request(full, headers={"User-Agent": "replay-twin/0.1"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -114,7 +131,7 @@ def main():
             for p in m["players"]:   # the other player's copy is the fallback
                 try:
                     blob = fetch(REPLAY, {"gameId": m["id"], "profileId": p["profile_id"]})
-                except (urllib.error.URLError, TimeoutError):
+                except NETWORK_ERRORS:
                     blob = b""
                 time.sleep(a.pause)
                 if blob[:2] == b"PK":
