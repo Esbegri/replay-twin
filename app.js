@@ -23,7 +23,7 @@ async function start() {
       return u.endsWith("json") ? r.json() : r.arrayBuffer();
     }));
     data = d; index = new Index(d); read = await loadReader(w);
-    $("about").textContent = `Compares with ${d.games.length} ranked 1v1 Arabia games between players rated 2000 and up. No player names are stored.`;
+    $("about").textContent = `Compares with ${d.games.length.toLocaleString("en")} ranked 1v1 Arabia games between players rated ${d.minRating} and up. No player names are stored.`;
     say("");
   } catch (e) {
     console.error(e);
