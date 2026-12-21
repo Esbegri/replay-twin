@@ -1,0 +1,17 @@
+[package]
+name = "twin-extract"
+version = "0.1.0"
+edition = "2021"
+description = "Turn Age of Empires II: DE replays into one compact JSON line per game"
+license = "MIT"
+
+[dependencies]
+aoe2rec = "0.11"
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[profile.release]
+lto = "thin"
+strip = true

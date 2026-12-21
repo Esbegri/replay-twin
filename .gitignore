@@ -1,0 +1,6 @@
+data/
+target/
+__pycache__/
+.venv/
+*.aoe2record
+*.zip
